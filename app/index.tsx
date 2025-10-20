@@ -1,4 +1,5 @@
-import { Text, View } from "react-native";
+import { router } from "expo-router";
+import { Text, TouchableOpacity, View } from "react-native";
 
 export default function Index() {
   return (
@@ -9,7 +10,10 @@ export default function Index() {
         alignItems: "center",
       }}
     >
-      <Text>Edit app/index.tsx to edit this screen.</Text>
+      <Text>welcome</Text>
+      <TouchableOpacity onPress={() => router.replace("../(quiz)")}>
+        <Text>start</Text>
+      </TouchableOpacity>
     </View>
   );
 }
