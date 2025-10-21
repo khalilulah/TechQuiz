@@ -1,33 +1,79 @@
-import { useEffect, useState } from "react";
-import { Text, TouchableOpacity, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import {
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { useQuizStore } from "../../store/useQuizStore";
 
 export default function QuizScreen() {
-  const { quizData, currentIndex, selectAnswer, nextQuestion, answers } =
-    useQuizStore();
+  const {
+    quizData,
+    currentIndex,
+    selectAnswer,
+    nextQuestion,
+    prevQuestion,
+    submitQuiz,
+    answers,
+  } = useQuizStore();
   const question = quizData[currentIndex];
-  const [timeLeft, setTimeLeft] = useState(15); // 15 seconds for each question
-  const [disabled, setDisabled] = useState(false); // disable options when time runs out
+
+  // Responsive sizing
+  const { width, height } = useWindowDimensions();
+  const isSmallScreen = width < 400;
+  const isMediumScreen = width >= 400 && width < 768;
+
+  // Store timer states for each question
+  const timerStates = useRef<Record<string, number>>({});
+  const [timeLeft, setTimeLeft] = useState(() => {
+    return timerStates.current[question.id] ?? 15;
+  });
+  const [disabled, setDisabled] = useState(false);
+
+  const isFirstQuestion = currentIndex === 0;
+  const isLastQuestion = currentIndex === quizData.length - 1;
 
   // Timer effect
   useEffect(() => {
-    setTimeLeft(15);
-    setDisabled(false);
+    // Initialize or restore timer for this question
+    const savedTime = timerStates.current[question.id];
+    if (savedTime !== undefined) {
+      setTimeLeft(savedTime);
+      setDisabled(savedTime === 0);
+    } else {
+      setTimeLeft(15);
+      setDisabled(false);
+      timerStates.current[question.id] = 15;
+    }
 
     const timer = setInterval(() => {
       setTimeLeft((prev) => {
-        if (prev <= 1) {
+        const newTime = prev <= 1 ? 0 : prev - 1;
+        timerStates.current[question.id] = newTime;
+
+        if (newTime === 0) {
           clearInterval(timer);
-          setDisabled(true); // disable options
-          return 0;
+          setDisabled(true);
+
+          // Auto-advance to next question or submit on last question
+          setTimeout(() => {
+            if (isLastQuestion) {
+              submitQuiz();
+            } else {
+              nextQuestion();
+            }
+          }, 500); // Small delay for better UX
         }
-        return prev - 1;
+
+        return newTime;
       });
     }, 1000);
 
     // cleanup when switching questions
     return () => clearInterval(timer);
-  }, [currentIndex]);
+  }, [currentIndex, question.id, isLastQuestion, nextQuestion, submitQuiz]);
 
   const handleSelect = (option: string) => {
     if (!disabled) {
@@ -36,47 +82,197 @@ export default function QuizScreen() {
   };
 
   return (
-    <View style={{ flex: 1, padding: 20, justifyContent: "center" }}>
-      <Text style={{ fontSize: 18, fontWeight: "bold" }}>
-        {question.question}
-      </Text>
-      <Text style={{ fontSize: 16, color: timeLeft <= 5 ? "red" : "green" }}>
-        Time left: {timeLeft}s
-      </Text>
-
-      {question.options.map((option) => {
-        const selected = answers[question.id] === option;
-        return (
-          <TouchableOpacity
-            key={option}
-            disabled={disabled}
-            onPress={() => handleSelect(option)}
+    <ScrollView
+      contentContainerStyle={{
+        flexGrow: 1,
+        justifyContent: "center",
+        paddingHorizontal: isSmallScreen ? 16 : 20,
+        paddingVertical: isSmallScreen ? 20 : 30,
+      }}
+    >
+      <View style={{ maxWidth: 600, width: "100%", alignSelf: "center" }}>
+        {/* Question Number and Timer Row */}
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+            marginBottom: isSmallScreen ? 12 : 16,
+          }}
+        >
+          <Text
             style={{
-              backgroundColor: selected ? "#007bff" : "#f1f1f1",
-              padding: 12,
-              borderRadius: 8,
-              marginVertical: 5,
-              opacity: disabled ? 0.5 : 1,
+              fontSize: isSmallScreen ? 14 : 16,
+              color: "#666",
+              fontWeight: "600",
             }}
           >
-            <Text style={{ color: selected ? "#fff" : "#000" }}>{option}</Text>
-          </TouchableOpacity>
-        );
-      })}
+            Question {currentIndex + 1}/{quizData.length}
+          </Text>
+          <Text
+            style={{
+              fontSize: isSmallScreen ? 14 : 16,
+              color: timeLeft <= 5 ? "red" : "green",
+              fontWeight: "bold",
+            }}
+          >
+            ⏱️ {timeLeft}s
+          </Text>
+        </View>
 
-      <TouchableOpacity
-        onPress={nextQuestion}
-        disabled={!disabled && !answers[question.id]} // must answer or time run out
-        style={{
-          marginTop: 20,
-          backgroundColor: "#007bff",
-          padding: 15,
-          borderRadius: 8,
-          opacity: !disabled && !answers[question.id] ? 0.5 : 1,
-        }}
-      >
-        <Text style={{ color: "#fff", textAlign: "center" }}>Next</Text>
-      </TouchableOpacity>
-    </View>
+        {/* Question */}
+        <Text
+          style={{
+            fontSize: isSmallScreen ? 16 : 20,
+            fontWeight: "bold",
+            marginBottom: isSmallScreen ? 16 : 20,
+            lineHeight: isSmallScreen ? 22 : 28,
+            color: "#333",
+          }}
+        >
+          {question.question}
+        </Text>
+
+        {/* Options */}
+        {question.options.map((option) => {
+          const selected = answers[question.id] === option;
+          return (
+            <TouchableOpacity
+              key={option}
+              disabled={disabled}
+              onPress={() => handleSelect(option)}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                padding: isSmallScreen ? 12 : 16,
+                borderRadius: 8,
+                marginVertical: isSmallScreen ? 4 : 6,
+                backgroundColor: "#f9f9f9",
+                borderWidth: selected ? 2 : 1,
+                borderColor: selected ? "#007bff" : "#ddd",
+                opacity: disabled ? 0.5 : 1,
+              }}
+            >
+              <View
+                style={{
+                  width: isSmallScreen ? 18 : 20,
+                  height: isSmallScreen ? 18 : 20,
+                  borderRadius: isSmallScreen ? 9 : 10,
+                  borderWidth: 2,
+                  borderColor: selected ? "#007bff" : "#999",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  marginRight: 12,
+                }}
+              >
+                {selected && (
+                  <View
+                    style={{
+                      width: isSmallScreen ? 8 : 10,
+                      height: isSmallScreen ? 8 : 10,
+                      borderRadius: isSmallScreen ? 4 : 5,
+                      backgroundColor: "#007bff",
+                    }}
+                  />
+                )}
+              </View>
+              <Text
+                style={{
+                  color: "#000",
+                  flex: 1,
+                  fontSize: isSmallScreen ? 14 : 16,
+                  lineHeight: isSmallScreen ? 20 : 22,
+                }}
+              >
+                {option}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+
+        {/* Navigation Buttons */}
+        <View
+          style={{
+            flexDirection: "row",
+            marginTop: isSmallScreen ? 20 : 30,
+            gap: 10,
+          }}
+        >
+          {!isFirstQuestion && (
+            <TouchableOpacity
+              onPress={prevQuestion}
+              style={{
+                flex: 1,
+                backgroundColor: "#6c757d",
+                paddingVertical: isSmallScreen ? 12 : 15,
+                paddingHorizontal: isSmallScreen ? 16 : 20,
+                borderRadius: 8,
+              }}
+            >
+              <Text
+                style={{
+                  color: "#fff",
+                  textAlign: "center",
+                  fontSize: isSmallScreen ? 14 : 16,
+                  fontWeight: "600",
+                }}
+              >
+                Previous
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          {!isLastQuestion ? (
+            <TouchableOpacity
+              onPress={nextQuestion}
+              disabled={!disabled && !answers[question.id]}
+              style={{
+                flex: 1,
+                backgroundColor: "#007bff",
+                paddingVertical: isSmallScreen ? 12 : 15,
+                paddingHorizontal: isSmallScreen ? 16 : 20,
+                borderRadius: 8,
+                opacity: !disabled && !answers[question.id] ? 0.5 : 1,
+              }}
+            >
+              <Text
+                style={{
+                  color: "#fff",
+                  textAlign: "center",
+                  fontSize: isSmallScreen ? 14 : 16,
+                  fontWeight: "600",
+                }}
+              >
+                Next
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              onPress={submitQuiz}
+              disabled={!disabled && !answers[question.id]}
+              style={{
+                flex: 1,
+                backgroundColor: "#28a745",
+                paddingVertical: isSmallScreen ? 12 : 15,
+                paddingHorizontal: isSmallScreen ? 16 : 20,
+                borderRadius: 8,
+                opacity: !disabled && !answers[question.id] ? 0.5 : 1,
+              }}
+            >
+              <Text
+                style={{
+                  color: "#fff",
+                  textAlign: "center",
+                  fontSize: isSmallScreen ? 14 : 16,
+                  fontWeight: "600",
+                }}
+              >
+                Submit
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+    </ScrollView>
   );
 }

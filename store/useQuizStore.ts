@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { router } from "expo-router";
 import { create } from "zustand";
 import { quizData } from "../components/quizData";
 import { QuizState } from "../types/types";
@@ -40,5 +41,6 @@ export const useQuizStore = create<QuizState>((set, get) => ({
     const score = quizData.length - failed.length;
     await AsyncStorage.setItem("failedQuestions", JSON.stringify(failed));
     set({ failedQuestions: failed, score });
+    router.replace("/(quiz)/correction");
   },
 }));

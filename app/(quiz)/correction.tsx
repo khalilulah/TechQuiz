@@ -3,10 +3,10 @@ import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   FlatList,
-  StyleSheet,
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuizStore } from "../../store/useQuizStore";
@@ -16,6 +16,11 @@ export default function CorrectionPage() {
     useQuizStore();
   const router = useRouter();
   const [failed, setFailed] = useState(failedQuestions);
+
+  // Responsive sizing
+  const { width } = useWindowDimensions();
+  const isSmallScreen = width < 400;
+  const isMediumScreen = width >= 400 && width < 768;
 
   useEffect(() => {
     const loadFailed = async () => {
@@ -31,72 +36,244 @@ export default function CorrectionPage() {
     router.replace("/");
   };
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <Text style={styles.title}>Score Page</Text>
-      <Text style={styles.score}>
-        Your Score: {score} / {quizData.length}
-      </Text>
-      {failed.length === 0 ? (
-        <Text style={styles.empty}>🎉 You got all answers correct!</Text>
-      ) : (
-        <FlatList
-          data={failed}
-          keyExtractor={(item) => item.id.toString()}
-          showsVerticalScrollIndicator={false}
-          renderItem={({ item }) => {
-            const userAnswer = answers[item.id];
+  // Calculate pass percentage
+  const percentage = Math.round((score / quizData.length) * 100);
+  const passed = percentage >= 50;
 
-            return (
-              <View style={styles.card}>
-                <Text style={styles.question}>{item.question}</Text>
-                <Text style={styles.incorrect}>
-                  {" "}
-                  Your Answer: {userAnswer || "No Answer"}
-                </Text>
-                <Text style={styles.correct}>
-                  Correct Answer: {item.correctAnswer}
-                </Text>
-              </View>
-            );
+  return (
+    <SafeAreaView
+      style={{
+        flex: 1,
+        paddingHorizontal: isSmallScreen ? 16 : 20,
+        paddingVertical: isSmallScreen ? 10 : 20,
+        backgroundColor: "#f5f5f5",
+      }}
+    >
+      {/* Header Section */}
+      <View
+        style={{
+          backgroundColor: "#fff",
+          padding: isSmallScreen ? 16 : 20,
+          borderRadius: 12,
+          marginBottom: isSmallScreen ? 16 : 20,
+          alignItems: "center",
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.1,
+          shadowRadius: 4,
+          elevation: 3,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: isSmallScreen ? 24 : 28,
+            fontWeight: "bold",
+            marginBottom: 10,
+            color: "#333",
           }}
-        />
+        >
+          Quiz Results
+        </Text>
+
+        <View
+          style={{
+            backgroundColor: passed ? "#d4edda" : "#f8d7da",
+            paddingVertical: isSmallScreen ? 12 : 16,
+            paddingHorizontal: isSmallScreen ? 20 : 24,
+            borderRadius: 8,
+            marginBottom: 8,
+          }}
+        >
+          <Text
+            style={{
+              fontSize: isSmallScreen ? 28 : 36,
+              fontWeight: "bold",
+              color: passed ? "#28a745" : "#dc3545",
+              textAlign: "center",
+            }}
+          >
+            {score} / {quizData.length}
+          </Text>
+        </View>
+
+        <Text
+          style={{
+            fontSize: isSmallScreen ? 16 : 18,
+            color: passed ? "#28a745" : "#dc3545",
+            fontWeight: "600",
+          }}
+        >
+          {percentage}% - {passed ? "Passed! 🎉" : "Keep practicing! 💪"}
+        </Text>
+      </View>
+
+      {/* Failed Questions List */}
+      {failed.length === 0 ? (
+        <View
+          style={{
+            flex: 1,
+            justifyContent: "center",
+            alignItems: "center",
+            paddingHorizontal: 20,
+          }}
+        >
+          <Text
+            style={{
+              textAlign: "center",
+              fontSize: isSmallScreen ? 20 : 24,
+              fontWeight: "600",
+              color: "#28a745",
+            }}
+          >
+            🎉 Perfect Score!
+          </Text>
+          <Text
+            style={{
+              textAlign: "center",
+              fontSize: isSmallScreen ? 14 : 16,
+              color: "#666",
+              marginTop: 8,
+            }}
+          >
+            You got all answers correct!
+          </Text>
+        </View>
+      ) : (
+        <>
+          <Text
+            style={{
+              fontSize: isSmallScreen ? 16 : 18,
+              fontWeight: "600",
+              marginBottom: isSmallScreen ? 8 : 12,
+              color: "#333",
+            }}
+          >
+            Review Incorrect Answers ({failed.length})
+          </Text>
+
+          <FlatList
+            data={failed}
+            keyExtractor={(item) => item.id.toString()}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 20 }}
+            renderItem={({ item, index }) => {
+              const userAnswer = answers[item.id];
+
+              return (
+                <View
+                  style={{
+                    backgroundColor: "#fff",
+                    padding: isSmallScreen ? 14 : 16,
+                    borderRadius: 10,
+                    marginBottom: isSmallScreen ? 10 : 12,
+                    borderLeftWidth: 4,
+                    borderLeftColor: "#dc3545",
+                    shadowColor: "#000",
+                    shadowOffset: { width: 0, height: 1 },
+                    shadowOpacity: 0.05,
+                    shadowRadius: 2,
+                    elevation: 2,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: isSmallScreen ? 12 : 14,
+                      color: "#999",
+                      marginBottom: 6,
+                      fontWeight: "600",
+                    }}
+                  >
+                    Question {index + 1}
+                  </Text>
+
+                  <Text
+                    style={{
+                      fontSize: isSmallScreen ? 15 : 17,
+                      fontWeight: "600",
+                      color: "#333",
+                      marginBottom: 10,
+                      lineHeight: isSmallScreen ? 20 : 24,
+                    }}
+                  >
+                    {item.question}
+                  </Text>
+
+                  <View
+                    style={{
+                      backgroundColor: "#fff3cd",
+                      padding: isSmallScreen ? 8 : 10,
+                      borderRadius: 6,
+                      marginBottom: 8,
+                      borderLeftWidth: 3,
+                      borderLeftColor: "#ffc107",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: isSmallScreen ? 13 : 14,
+                        color: "#856404",
+                      }}
+                    >
+                      <Text style={{ fontWeight: "600" }}>Your Answer: </Text>
+                      {userAnswer || "No Answer"}
+                    </Text>
+                  </View>
+
+                  <View
+                    style={{
+                      backgroundColor: "#d4edda",
+                      padding: isSmallScreen ? 8 : 10,
+                      borderRadius: 6,
+                      borderLeftWidth: 3,
+                      borderLeftColor: "#28a745",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: isSmallScreen ? 13 : 14,
+                        color: "#155724",
+                      }}
+                    >
+                      <Text style={{ fontWeight: "600" }}>
+                        Correct Answer:{" "}
+                      </Text>
+                      {item.correctAnswer}
+                    </Text>
+                  </View>
+                </View>
+              );
+            }}
+          />
+        </>
       )}
 
-      <TouchableOpacity style={styles.button} onPress={handleRestart}>
-        <Text style={styles.buttonText}>Restart Quiz</Text>
+      {/* Restart Button */}
+      <TouchableOpacity
+        style={{
+          backgroundColor: "#007bff",
+          paddingVertical: isSmallScreen ? 14 : 16,
+          paddingHorizontal: isSmallScreen ? 20 : 24,
+          borderRadius: 10,
+          marginTop: isSmallScreen ? 12 : 16,
+          shadowColor: "#007bff",
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.3,
+          shadowRadius: 8,
+          elevation: 5,
+        }}
+        onPress={handleRestart}
+      >
+        <Text
+          style={{
+            color: "#fff",
+            textAlign: "center",
+            fontSize: isSmallScreen ? 15 : 17,
+            fontWeight: "bold",
+          }}
+        >
+          Restart Quiz
+        </Text>
       </TouchableOpacity>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20 },
-  title: { fontSize: 24, fontWeight: "bold", marginBottom: 10 },
-  card: {
-    backgroundColor: "#f9f9f9",
-    padding: 15,
-    borderRadius: 10,
-    marginBottom: 10,
-  },
-  score: {
-    fontSize: 20,
-    color: "green",
-    marginBottom: 20,
-  },
-  question: { fontSize: 18 },
-  correct: { color: "green", fontSize: 14, marginTop: 5 },
-  button: {
-    backgroundColor: "#007bff",
-    padding: 15,
-    borderRadius: 10,
-    marginTop: 20,
-  },
-  incorrect: {
-    fontSize: 14,
-    color: "red",
-    marginTop: 4,
-  },
-  buttonText: { color: "#fff", textAlign: "center", fontSize: 16 },
-  empty: { textAlign: "center", marginTop: 50, fontSize: 18 },
-});
